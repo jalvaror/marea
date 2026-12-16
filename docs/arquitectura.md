@@ -51,6 +51,14 @@ El contenido, las deudas y las carpetas son **del negocio**. El código, las ses
 
 `actividad` se guarda por versión: una versión nueva empieza sin aprobaciones y vuelve a aparecer como nueva para todos.
 
+## Historial e informes
+
+- Una pieza cuenta en el mes en que salió su **primera versión**. Las siguientes son ajustes, así un cambio hecho en enero no infla el paquete de enero.
+- `piezas.nota` es la descripción y no cambia con las versiones; `versiones.nota` dice qué se cambió en cada una.
+- Un flyer puede ser imagen o PDF. `piezas.flyer` solo decide cómo se cuenta y se nombra.
+- El navegador envía dónde empieza y termina el periodo, para respetar la hora local.
+- El PDF se arma en el dispositivo con pdf-lib, que se descarga solo al pedirlo. Si el negocio debe una pieza, el informe usa la miniatura de la muestra.
+
 ## Decisiones
 
 - **Sin paso de compilación.** Preact y htm caben en un archivo; el código que se escribe es el que corre.

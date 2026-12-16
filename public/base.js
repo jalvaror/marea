@@ -69,7 +69,8 @@ export function fecha(t) {
   return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' });
 }
 export const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
-export const CLASE = { video: 'Video', foto: 'Foto', documento: 'Documento' };
+export const CLASE = { video: 'Video', foto: 'Foto', flyer: 'Flyer', documento: 'Documento' };
+export const VARIOS = { video: 'Videos', foto: 'Fotos', flyer: 'Flyers', documento: 'Documentos' };
 
 // ---- Dibujos
 const T = {
@@ -77,7 +78,7 @@ const T = {
   atras: 'M15 5 L8 12 L15 19', sigue: 'M9 5 L16 12 L9 19', mas: 'M12 5 V19 M5 12 H19', sube: 'M12 16 V4 M7 9 L12 4 L17 9 M4 16 V20 H20 V16', chat: 'M4 5 H20 V16 H11 L7 20 V16 H4 Z',
   lapiz: 'M5 19 L6 15 L16 5 L19 8 L9 18 Z', carpeta: 'M3 6 H10 L12 8 H21 V19 H3 Z', casa: 'M3 11 L12 3 L21 11 V21 H3 Z', persona: 'M8 8 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 M4 21 Q4 15 12 15 Q20 15 20 21',
   equis: 'M6 6 L18 18 M18 6 L6 18', papel: 'M6 3 H14 L19 8 V21 H6 Z M14 3 V8 H19', marco: 'M4 5 H20 V19 H4 Z M12 9 V15 M9 12 H15', ojo: 'M2 12 Q12 2 22 12 Q12 22 2 12 M9.5 12 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0',
-  campana: 'M6 17 V11 a6 6 0 0 1 12 0 V17 L20 19 H4 Z M10 21 H14', menu: 'M12 5 v.01 M12 12 v.01 M12 19 v.01', basura: 'M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7', copia: 'M8 8 H20 V20 H8 Z M4 16 V4 H16',
+  calendario: 'M4 6 H20 V20 H4 Z M4 10 H20 M8 3 V7 M16 3 V7', campana: 'M6 17 V11 a6 6 0 0 1 12 0 V17 L20 19 H4 Z M10 21 H14', menu: 'M12 5 v.01 M12 12 v.01 M12 19 v.01', basura: 'M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7', copia: 'M8 8 H20 V20 H8 Z M4 16 V4 H16',
 };
 export const I = ({ d, t = 22, c = 'currentColor', g = 2.2 }) => html`<svg width=${t} height=${t} viewBox="0 0 24 24" fill="none" stroke=${c} stroke-width=${g} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d=${T[d]} /></svg>`;
 export const Play = ({ t = 28 }) => html`<svg width=${t} height=${t} viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 L20 12 L7 20 Z" fill="#0A1533" stroke="#0A1533" stroke-width="2" stroke-linejoin="round" /></svg>`;

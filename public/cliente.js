@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef, api, subir, useDatos, useRuta, useAvisos, ir, decir, pesos, peso, minuto, fecha, CLASE, I, Play, Logo, Foto, Mini, Interruptor, Elegir, Hoja, Accion, Hecho, Visor, Tiempo, permitirAvisos, notificar, miniatura } from './base.js';
+import { html, useState, useEffect, useRef, api, subir, useDatos, useRuta, useAvisos, ir, decir, pesos, peso, minuto, fecha, CLASE, VARIOS, I, Play, Logo, Foto, Mini, Interruptor, Elegir, Hoja, Accion, Hecho, Visor, Tiempo, permitirAvisos, notificar, miniatura } from './base.js';
 
 const ver = (p) => (p.sePuedeVer && p.clase !== 'documento' ? `/api/archivo/${p.id}/ver?v=${p.version}${p.bloqueada ? 'm' : ''}` : null);
 const mini = (p) => (p.mini ? `/api/archivo/${p.id}/mini?v=${p.version}${p.bloqueada ? 'm' : ''}` : null);
@@ -10,18 +10,18 @@ const Nav = ({ en }) => html`<nav class="nav" aria-label="Principal"><div>${[[''
 function Inicio({ d }) {
   const [f, filtrar] = useState('');
   const nuevas = d.piezas.filter((p) => p.nueva).length;
-  const lista = d.piezas.filter((p) => !f || p.clase === f), [primera, ...resto] = lista;
+  const lista = d.piezas.filter((p) => !f || p.grupo === f), [primera, ...resto] = lista;
   const debe = d.deudas.reduce((s, x) => s + x.monto, 0);
   return html`<div class="movil"><div class="dentro con-nav" style="padding-top:16px">
     <div class="fila"><${Logo} /><span class="sora crece" style="font-size:20px">Marea</span><a href="#/ajustes" aria-label="Configuración"><${Foto} de=${d.yo} t=${46} /></a></div>
     <h1>Hola, ${d.yo.nombre.split(' ')[0]}.<br />${nuevas ? `Tienes ${una(nuevas, 'cosa nueva', 'cosas nuevas')}` : 'Ya viste todo'}</h1>
     ${debe > 0 && html`<a class="btn n medio entre" href=${d.deudas[0].pieza ? '#/ver/' + d.deudas[0].pieza : '#/ajustes'}><${I} d="candado" t=${20} /><span class="crece" style="text-align:left">Pago pendiente</span>${pesos(debe)}</a>`}
     ${d.pedidos.map((p) => html`<a class="nota fila" style="background:var(--l)" href=${'#/enviar/' + p.id}><span class="crece"><span class="chico">Necesitamos de ti</span><strong style="display:block">${p.texto}</strong></span><${I} d="sigue" /></a>`)}
-    <div class="chips">${[['', 'Todo'], ['video', 'Videos'], ['foto', 'Fotos'], ['documento', 'Documentos']].filter(([k]) => !k || d.piezas.some((p) => p.clase === k)).map(([k, n]) => html`<button aria-pressed=${f === k ? 'true' : 'false'} onClick=${() => filtrar(k)}>${n}</button>`)}</div>
+    <div class="chips">${[['', 'Todo'], ...Object.entries(VARIOS)].filter(([k]) => !k || d.piezas.some((p) => p.grupo === k)).map(([k, n]) => html`<button aria-pressed=${f === k ? 'true' : 'false'} onClick=${() => filtrar(k)}>${n}</button>`)}</div>
     ${!primera && html`<div class="hecho"><${Logo} t=${72} /><p class="gris">Aquí aparecerán tus videos y fotos. Te avisamos cuando haya algo.</p></div>`}
     ${primera && html`<a class="destacada" href=${'#/ver/' + primera.id}><div class="tapa">${mini(primera) ? html`<img src=${mini(primera)} alt="" />` : null}${primera.nueva && html`<span class="pill n">Nuevo</span>`}<span class="play">${primera.clase === 'video' ? html`<${Play} />` : html`<${I} d=${primera.clase === 'foto' ? 'ojo' : 'papel'} t=${28} />`}</span></div>
-      <div style="padding:12px 18px 14px"><strong style="font-size:19px">${primera.nombre}</strong><div class="gris">${CLASE[primera.clase]}, ${fecha(primera.fecha)}</div></div></a>`}
-    ${resto.map((p) => html`<a class="pieza" href=${'#/ver/' + p.id}><${Mini} src=${mini(p)} clase=${p.clase} /><span class="crece"><strong style="display:block;line-height:1.3">${p.nombre}</strong><span class="gris">${CLASE[p.clase]}, ${fecha(p.fecha)}</span></span>${p.nueva ? html`<span class="pill">Nuevo</span>` : html`<span class="gris chico">${p.estado === 'aprobada' ? 'Aprobado' : p.estado === 'cambio' ? 'En cambios' : p.aprobaron.length && !p.aprobaron.includes(d.yo.id) && d.yo.decide ? 'Falta que apruebes' : ''}</span>`}</a>`)}
+      <div style="padding:12px 18px 14px"><strong style="font-size:19px">${primera.nombre}</strong><div class="gris">${CLASE[primera.grupo]}, ${fecha(primera.fecha)}</div></div></a>`}
+    ${resto.map((p) => html`<a class="pieza" href=${'#/ver/' + p.id}><${Mini} src=${mini(p)} clase=${p.clase} /><span class="crece"><strong style="display:block;line-height:1.3">${p.nombre}</strong><span class="gris">${CLASE[p.grupo]}, ${fecha(p.fecha)}</span></span>${p.nueva ? html`<span class="pill">Nuevo</span>` : html`<span class="gris chico">${p.estado === 'aprobada' ? 'Aprobado' : p.estado === 'cambio' ? 'En cambios' : p.aprobaron.length && !p.aprobaron.includes(d.yo.id) && d.yo.decide ? 'Falta que apruebes' : ''}</span>`}</a>`)}
   </div><${Nav} en="" /></div>`;
 }
 
@@ -40,7 +40,7 @@ function Descargar({ p }) {
     if (navigator.canShare?.({ files: [f] })) poner(f); else directo();
   }
   return html`<div class="col final" style="gap:10px">
-    ${listo ? html`<${Accion} al=${async () => { try { await navigator.share({ files: [listo] }); marcar(true); } catch (e) { if (e.name !== 'AbortError') directo(); } }}><${I} d="baja" />Guardar en el celular<//>` : html`<${Accion} al=${preparar}><${I} d="baja" />Descargar ${CLASE[p.clase].toLowerCase()}<//>`}
+    ${listo ? html`<${Accion} al=${async () => { try { await navigator.share({ files: [listo] }); marcar(true); } catch (e) { if (e.name !== 'AbortError') directo(); } }}><${I} d="baja" />Guardar en el celular<//>` : html`<${Accion} al=${preparar}><${I} d="baja" />Descargar ${CLASE[p.grupo].toLowerCase()}<//>`}
     <p class="gris centro" role="status" style="font-size:16px">${bien ? 'Listo. Es el original, en máxima calidad.' : listo ? 'Ya está listo. Toca para guardarlo.' : `Calidad original, ${peso(p.peso)} sin comprimir`}</p></div>`;
 }
 
@@ -75,8 +75,9 @@ function Pieza({ d, p, traer }) {
   const aprobar = async (deshacer) => { await api('POST', `cliente/piezas/${p.id}/aprobar`, { deshacer }); await traer(); };
   return html`<div class="movil"><${Arriba} a="">Inicio<//>
     <${Visor} src=${ver(p)} clase=${p.clase} nombre=${p.nombre}>${!p.sePuedeVer ? 'Estamos preparando la muestra para que puedas verla.' : p.clase === 'documento' ? (p.bloqueada ? 'Podrás abrirlo cuando se confirme el pago.' : 'Descárgalo para abrirlo.') : null}<//>
-    <div class="dentro" style="padding-top:20px"><div><h1 style="font-size:26px">${p.nombre}</h1><p class="gris">${CLASE[p.clase]}${p.version > 1 ? `, versión ${p.version}` : ''}, subido ${fecha(p.fecha)}</p></div>
+    <div class="dentro" style="padding-top:20px"><div><h1 style="font-size:26px">${p.nombre}</h1><p class="gris">${CLASE[p.grupo]}${p.version > 1 ? `, versión ${p.version}` : ''}, subido ${fecha(p.fecha)}</p></div>
     ${p.nota && html`<div class="nota"><strong>Nota del equipo:</strong> ${p.nota}</div>`}
+    ${p.cambio && html`<div class="nota"><strong>Qué cambió:</strong> ${p.cambio}</div>`}
     ${p.estado === 'pendiente' && yaAprobe && html`<div class="fila"><strong class="crece">Ya aprobaste.${faltan.length ? ` Falta ${nombres(faltan)}.` : ''}</strong><${Accion} clase="s chico" al=${() => aprobar(true)}>Deshacer<//></div>`}
     ${p.estado === 'pendiente' && !yaAprobe && html`<div class="dos"><${Accion} clase="n medio" al=${() => aprobar(false)}><${I} d="ok" />Aprobar<//><a class="btn s medio" href=${'#/cambio/' + p.id}>Quiero un cambio</a></div>`}
     ${p.estado === 'aprobada' && html`<div class="fila"><strong class="crece">${yaAprobe ? 'Aprobado. Ya le avisamos al equipo.' : `Aprobado por ${nombres(otros)}.`}</strong>${yaAprobe && html`<${Accion} clase="s chico" al=${() => aprobar(true)}>Deshacer<//>`}</div>`}

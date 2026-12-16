@@ -1,6 +1,7 @@
 import { html, useState, useEffect, useRef, api, subir, useDatos, useRuta, useAvisos, ir, decir, pesos, soloNumero, peso, minuto, fecha, hora, CLASE, I, Logo, Foto, Mini, Interruptor, Elegir, Hoja, Accion, Visor, Tiempo, permitirAvisos, miniatura, copiar } from './base.js';
+import { Historial } from './historial.js';
 
-const ACEPTA = { video: 'video/*,.mov', foto: 'image/*', documento: '' };
+const ACEPTA = { video: 'video/*,.mov', foto: 'image/*', flyer: 'image/*,application/pdf', documento: '' };
 const codigoLindo = (c) => c.slice(0, 3) + ' ' + c.slice(3);
 const invitacion = (c, codigo) => `Hola, ${c.nombre.split(' ')[0]}. Aquí vas a ver y descargar todo tu contenido: ${location.origin}\nTu código para entrar es ${codigoLindo(codigo)}. Sirve una sola vez y vence en dos días.`;
 const estadoDe = (p) => (p.estado === 'cambio' ? ['Quiere un cambio', ''] : p.estado === 'aprobada' ? ['Aprobado', 'l'] : p.aprobaron ? ['Falta una aprobación', 'l'] : p.descargada ? ['Descargado', 'll'] : p.vista ? ['Visto', 'll'] : ['Sin abrir', 'll']);
@@ -11,7 +12,7 @@ const Campo = ({ t, v, al, ...r }) => html`<label class="campo">${t}<input type=
 
 // ---- Subir contenido nuevo o una versión nueva
 function Subir({ cliente, debeTodo, carpeta, pieza, cerrar, listo }) {
-  const [clase, elegir] = useState(pieza?.clase || 'video'), [nombre, nombrar] = useState(pieza?.nombre || ''), [nota, anotar] = useState('');
+  const [clase, elegir] = useState(pieza?.grupo || 'video'), [nombre, nombrar] = useState(pieza?.nombre || ''), [nota, anotar] = useState('');
   const [original, ponerO] = useState(null), [muestra, ponerM] = useState(null), [va, avanzar] = useState(null);
   const [pago, pagar] = useState(true), [valor, valer] = useState(0);
   const yaDebe = pieza ? pieza.debe != null : debeTodo, conMuestra = yaDebe || !pago;
@@ -31,23 +32,23 @@ function Subir({ cliente, debeTodo, carpeta, pieza, cerrar, listo }) {
     avanzar(0);
     try {
       // Si algo se corta, al reintentar se sigue con el mismo borrador.
-      borrador.current ||= pieza ? await api('POST', `equipo/piezas/${pieza.id}/version`, {}) : await api('POST', 'equipo/piezas', { cliente: cliente.id, clase, nombre, nota, carpeta });
+      borrador.current ||= pieza ? await api('POST', `equipo/piezas/${pieza.id}/version`, {}) : await api('POST', 'equipo/piezas', { cliente: cliente.id, clase: clase === 'flyer' ? 'foto' : clase, flyer: clase === 'flyer', nombre, nota, carpeta });
       const { id, version } = borrador.current;
       for (const [tipo, f, n] of partes) { await subir(`equipo/piezas/${id}/archivo?version=${version}&tipo=${tipo}`, f, n, (x) => avanzar((hecho + x * f.size) / total)); hecho += f.size; }
-      await api('PATCH', `equipo/piezas/${id}`, pieza ? (nota.trim() ? { nota } : {}) : { nombre, nota });
-      await api('POST', `equipo/piezas/${id}/publicar`, { version, monto: pago ? undefined : valor });
+      if (!pieza) await api('PATCH', `equipo/piezas/${id}`, { nombre, nota });
+      await api('POST', `equipo/piezas/${id}/publicar`, { version, monto: pago ? undefined : valor, cambio: pieza ? nota : undefined });
       decir(`Enviado a ${cliente.nombre}`); listo(id);
     } finally { avanzar(null); }
   }
   const Archivo = ({ t, f, al }) => html`<${Elegir} clase="soltar baja" acepta=${ACEPTA[clase]} al=${al}><${I} d=${f ? 'ok' : 'sube'} />${f ? html`<span>${f.name}<span class="gris chico" style="display:block">${peso(f.size)}. Toca para cambiarlo</span></span>` : t}<//>`;
   return html`<${Hoja} titulo=${pieza ? `Nueva versión de ${pieza.nombre}` : `Subir para ${cliente.nombre}`} cerrar=${() => (va == null ? cerrar() : decir('Espera a que termine de subir'))}>
-    ${!pieza && html`<div class="segmento">${Object.keys(CLASE).map((k) => html`<button aria-pressed=${k === clase ? 'true' : 'false'} disabled=${va != null} onClick=${() => { elegir(k); ponerO(null); ponerM(null); borrador.current = null; }}>${CLASE[k]}</button>`)}</div>
+    ${!pieza && html`<div class="segmento cuatro">${Object.keys(CLASE).map((k) => html`<button aria-pressed=${k === clase ? 'true' : 'false'} disabled=${va != null} onClick=${() => { elegir(k); ponerO(null); ponerM(null); borrador.current = null; }}>${CLASE[k]}</button>`)}</div>
       <${Campo} t="Nombre" v=${nombre} al=${nombrar} placeholder="Reel de lanzamiento" maxlength="120" />`}
     <${Archivo} t="Elegir el original" f=${original} al=${(f) => { ponerO(f); if (!nombre) nombrar(f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 120)); }} />
     ${!yaDebe && !pieza && html`<div class="fila entre"><div><strong>Ya pagó</strong><div class="gris chico">Puede descargar el original</div></div><${Interruptor} si=${pago} nombre="Ya pagó" al=${() => pagar(!pago)} /></div>`}
     ${!pago && html`<${Monto} v=${valor} al=${valer} />`}
     ${conMuestra && html`<${Archivo} t="Elegir la muestra con marca de agua" f=${muestra} al=${ponerM} /><p class="gris chico">Hasta que pague, solo verá la muestra.</p>`}
-    <label class="campo">Nota para el cliente (opcional)<textarea rows="2" maxlength="500" value=${nota} onInput=${(e) => anotar(e.target.value)}></textarea></label>
+    <label class="campo">${pieza ? '¿Qué cambiaste?' : 'Descripción para el cliente'}<span class="gris chico" style="font-weight:400">Opcional. También sale en el informe.</span><textarea rows="2" maxlength="500" placeholder=${pieza ? 'Música más suave y logo más grande' : 'Video de 30 segundos para la promo'} value=${nota} onInput=${(e) => anotar(e.target.value)}></textarea></label>
     ${va != null && html`<div class="barra" role="progressbar" aria-label="Subiendo" aria-valuenow=${Math.round(va * 100)}><i style=${`width:${va * 100}%`}></i></div>`}
     <${Accion} al=${enviar}>${va != null ? `Subiendo ${Math.round(va * 100)} %` : 'Enviar al cliente'}<//>
     ${va == null && html`<button class="btn s medio" onClick=${cerrar}>Cancelar</button>`}<//>`;
@@ -113,7 +114,7 @@ function Ficha({ id, refrescar }) {
       <span style="position:relative"><${Foto} de=${c} t=${64} /><span style="position:absolute;right:-14px;bottom:-12px"><${Elegir} clase="redondo" acepta="image/*" al=${async (f) => { try { await subir(`equipo/clientes/${id}/foto`, (await miniatura(f)) || f, 'foto.jpg'); listo(); } catch (e) { decir(e.message); } }}><span class="oculto">Cambiar foto</span><${I} d="lapiz" t=${18} /><//></span></span>
       <div class="crece" style="padding-left:10px"><h1 style="font-size:25px">${c.nombre}</h1><span class="gris">${d.gente.filter((g) => g.activo).map((g) => g.nombre).join(', ')}</span></div>
       <button class="redondo" aria-label="Editar nombre" onClick=${() => abrir({ editar: true, negocio: c.nombre })}><${I} d="lapiz" /></button>
-      ${c.activo && html`<button class="btn medio" onClick=${() => abrir('subir')}><${I} d="sube" />Subir contenido</button>`}</div>
+      <div class="acciones"><a class="btn s medio" href=${'#/historial/' + id}><${I} d="calendario" />Historial</a>${c.activo && html`<button class="btn medio" onClick=${() => abrir('subir')}><${I} d="sube" />Subir contenido</button>`}</div></div>
     <div class="tarjetas">
       <section class="caja"><div class="fila entre"><div><h2>Ya pagó</h2><span class="gris chico">${debe ? `Debe ${pesos(debe)}` : 'Está al día y puede descargar'}</span></div>
           <${Interruptor} si=${!debe} nombre="Ya pagó" al=${() => (debe ? abrir('pagos') : abrir('cobrar'))} /></div>
@@ -126,7 +127,7 @@ function Ficha({ id, refrescar }) {
         <div class="fila envuelve">${c.activo && html`<button class="btn chico s" onClick=${() => abrir({ persona: { nombre: '', cargo: '', decide: 0, activo: 1 } })}><${I} d="mas" t=${18} />Agregar persona</button>`}<button class="btn chico rojo" onClick=${() => abrir('acceso')}>${c.activo ? 'Quitar acceso a todos' : 'Devolver acceso'}</button></div></section>
     </div>
     <section class="col"><h2>Contenido</h2>${!d.piezas.length && html`<p class="gris">Todavía no has subido nada.</p>`}
-      ${d.piezas.map((p) => { const [t, k] = estadoDe(p); return html`<a class="pieza" key=${p.id} href=${'#/pieza/' + p.id}><${Mini} src=${miniDe(p)} clase=${p.clase} /><span class="crece"><strong style="display:block">${p.nombre}</strong><span class="gris chico">${CLASE[p.clase]}, ${fecha(p.publicada)}${p.debe != null ? `, debe ${pesos(p.debe)}` : ''}</span>${p.debe != null && !p.hay_muestra && html`<strong class="chico" style="display:block">Falta la muestra</strong>`}</span><span class=${'pill ' + k}>${t}</span></a>`; })}</section>
+      ${d.piezas.map((p) => { const [t, k] = estadoDe(p); return html`<a class="pieza" key=${p.id} href=${'#/pieza/' + p.id}><${Mini} src=${miniDe(p)} clase=${p.clase} /><span class="crece"><strong style="display:block">${p.nombre}</strong><span class="gris chico">${CLASE[p.grupo]}, ${fecha(p.publicada)}${p.debe != null ? `, debe ${pesos(p.debe)}` : ''}</span>${p.debe != null && !p.hay_muestra && html`<strong class="chico" style="display:block">Falta la muestra</strong>`}</span><span class=${'pill ' + k}>${t}</span></a>`; })}</section>
     <section class="col"><h2>Pedirle algo</h2>${d.pedidos.map((p) => html`<div class="fila nota"><span class="crece">${p.texto}<span class="gris chico" style="display:block">Esperando, ${fecha(p.creado)}</span></span><${Accion} clase="chico w" al=${async () => { await api('POST', `equipo/pedidos/${p.id}/hecho`, {}); traer(); }}>Ya está<//></div>`)}
       <div class="fila envuelve"><input class="crece" style="flex-basis:220px" type="text" maxlength="300" aria-label="Qué necesitas del cliente" placeholder="Las fotos del local" value=${pide} onInput=${(e) => pedir(e.target.value)} /><${Accion} clase="s medio" disabled=${!pide.trim()} al=${async () => { await api('POST', `equipo/clientes/${id}/pedido`, { texto: pide }); pedir(''); traer(); }}>Pedir<//></div></section>
     <section class="col"><h2>Lo que te envió</h2>${!d.recibidos.length && html`<p class="gris">Nada por ahora.</p>`}${d.recibidos.map((r) => html`<${Recibido} key=${r.id} r=${r} listo=${traer} />`)}</section>
@@ -166,7 +167,7 @@ function Pieza({ id }) {
       ${!!p.hay_muestra && html`<div class="segmento"><button aria-pressed=${como === 'original' ? 'true' : 'false'} onClick=${() => mirar('original')}>Original</button><button aria-pressed=${como === 'muestra' ? 'true' : 'false'} onClick=${() => mirar('muestra')}>Muestra</button></div>`}
       <div style="border-radius:20px;overflow:hidden"><${Visor} src=${p.clase === 'documento' ? null : `/api/archivo/${id}/ver?v=${p.version}${como === 'muestra' ? '&muestra' : ''}`} clase=${p.clase} nombre=${p.archivo} control=${video} alTiempo=${(v) => { tiempo(v.currentTime); durar(Number.isFinite(v.duration) ? v.duration : 0); }} />
       ${p.clase === 'video' && html`<${Tiempo} video=${video} t=${t} dura=${dura} puntos=${actuales.filter((n) => n.segundo != null).map((n) => n.segundo)} />`}</div>
-      <div class="fila envuelve"><a class="btn s medio" href=${`/api/archivo/${id}/descargar`} download><${I} d="baja" />Descargar original, ${peso(p.peso)}</a><button class="btn s medio" onClick=${() => abrir({ nombre: p.nombre, nota: p.nota })}><${I} d="lapiz" />Editar</button>
+      <div class="fila envuelve"><a class="btn s medio" href=${`/api/archivo/${id}/descargar`} download><${I} d="baja" />Descargar original, ${peso(p.peso)}</a><button class="btn s medio" onClick=${() => abrir({ nombre: p.nombre, nota: p.nota, flyer: !!p.flyer })}><${I} d="lapiz" />Editar</button>
         <button class="btn s medio" onClick=${() => abrir('basura')}><${I} d="basura" />Borrar</button></div></div>
     <div class="col">${p.debe != null && html`<div class="nota col" style="gap:10px"><span><strong>Debe ${pesos(p.debe)}.</strong> ${p.hay_muestra ? 'El cliente solo ve la muestra.' : 'Falta la muestra, por eso el cliente no puede verlo.'}</span><${Elegir} clase="btn w medio" acepta=${ACEPTA[p.clase]} al=${ponerMuestra}>${sube ? 'Subiendo' : p.hay_muestra ? 'Cambiar la muestra' : 'Subir la muestra'}<//></div>`}
       <section class="caja" style="padding:14px 16px;gap:12px">${d.gente.map((g) => html`<div class="fila" key=${g.id}><${Foto} de=${g} t=${40} /><span class="crece"><strong style="display:block">${g.nombre}</strong><span class="gris chico">${[g.cargo, g.decide ? 'decide' : '', g.descargada ? 'descargó' : ''].filter(Boolean).join(' · ')}</span></span><span class=${'pill ' + (g.pidio ? '' : g.aprobada ? 'l' : 'll')}>${g.pidio ? 'Pidió un cambio' : g.aprobada ? 'Aprobó' : g.vista ? 'Ya lo vio' : 'Sin abrir'}</span></div>`)}</section>
@@ -175,7 +176,7 @@ function Pieza({ id }) {
       ${viejas.length > 0 && html`<h2>Versiones anteriores</h2>${viejas.map((n) => html`<${Nota} key=${n.id} n=${n} />`)}`}</div></div>
     ${hoja === 'version' && html`<${Subir} cliente=${c} pieza=${p} cerrar=${() => abrir(null)} listo=${() => { abrir(null); traer(); }} />`}
     ${hoja === 'basura' && html`<${Hoja} titulo="¿Enviar a la papelera?" cerrar=${() => abrir(null)}><p>${c.nombre} dejará de verlo. Lo puedes restaurar desde Archivos.</p><${Accion} clase="n" al=${async () => { await api('POST', `equipo/piezas/${id}/papelera`, {}); ir('c/' + c.id); }}>Enviar a la papelera<//><button class="btn s medio" onClick=${() => abrir(null)}>Cancelar</button><//>`}
-    ${hoja?.nombre !== undefined && html`<${Hoja} titulo="Editar" cerrar=${() => abrir(null)}><${Campo} t="Nombre" v=${hoja.nombre} maxlength="120" al=${(x) => abrir({ ...hoja, nombre: x })} /><label class="campo">Nota para el cliente<textarea rows="3" maxlength="500" value=${hoja.nota} onInput=${(e) => abrir({ ...hoja, nota: e.target.value })}></textarea></label><${Accion} al=${async () => { await api('PATCH', 'equipo/piezas/' + id, { nombre: hoja.nombre, nota: hoja.nota }); abrir(null); traer(); }}>Guardar<//><//>`}
+    ${hoja?.nombre !== undefined && html`<${Hoja} titulo="Editar" cerrar=${() => abrir(null)}><${Campo} t="Nombre" v=${hoja.nombre} maxlength="120" al=${(x) => abrir({ ...hoja, nombre: x })} />${p.clase !== 'video' && html`<div class="fila entre"><div><strong>Es un flyer</strong><div class="gris chico">Se cuenta como flyer en el historial</div></div><${Interruptor} si=${hoja.flyer} nombre="Es un flyer" al=${() => abrir({ ...hoja, flyer: !hoja.flyer })} /></div>`}<label class="campo">Descripción para el cliente<textarea rows="3" maxlength="500" value=${hoja.nota} onInput=${(e) => abrir({ ...hoja, nota: e.target.value })}></textarea></label><${Accion} al=${async () => { await api('PATCH', 'equipo/piezas/' + id, { nombre: hoja.nombre, nota: hoja.nota, flyer: hoja.flyer }); abrir(null); traer(); }}>Guardar<//><//>`}
   </div>`;
 }
 
@@ -246,6 +247,6 @@ export function Equipo({ salir }) {
   const en = que === 'archivos' ? 'archivos' : que === 'equipo' ? 'equipo' : '';
   return html`${globo}<header class="panel-arriba"><a class="fila marca" href="#/"><${Logo} /><span class="sora" style="font-size:20px">Marea</span></a><nav aria-label="Principal">${[['', 'Clientes'], ['archivos', 'Archivos'], ['equipo', 'Equipo']].map(([r, n]) => html`<a href=${'#/' + r} aria-current=${en === r ? 'page' : undefined}>${n}</a>`)}</nav>
     <button class="redondo cuenta" aria-label=${nuevos ? `Avisos, ${nuevos} sin leer` : 'Avisos'} onClick=${() => abrir(true)}><${I} d="campana" />${nuevos > 0 && html`<b>${nuevos}</b>`}</button><a href="#/equipo" aria-label=${d.yo.nombre}><${Foto} de=${d.yo} t=${44} /></a></header>
-    <main class="panel">${que === 'pieza' && id ? html`<${Pieza} key=${id} id=${id} />` : que === 'archivos' ? (id ? html`<${Carpeta} key=${id} id=${id} />` : html`<${Raices} />`) : que === 'equipo' ? html`<${Personas} d=${d} traer=${traer} salir=${salir} />` : html`<${Clientes} d=${d} id=${que === 'c' ? id : ''} traer=${traer} />`}</main>
+    <main class="panel">${que === 'pieza' && id ? html`<${Pieza} key=${id} id=${id} />` : que === 'historial' && id ? html`<${Historial} key=${id} id=${id} />` : que === 'archivos' ? (id ? html`<${Carpeta} key=${id} id=${id} />` : html`<${Raices} />`) : que === 'equipo' ? html`<${Personas} d=${d} traer=${traer} salir=${salir} />` : html`<${Clientes} d=${d} id=${que === 'c' ? id : ''} traer=${traer} />`}</main>
     ${avisos && html`<${Avisos} d=${d} cerrar=${cerrarAvisos} />`}`;
 }

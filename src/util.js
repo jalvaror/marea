@@ -60,6 +60,9 @@ const TIPOS = {
 export const tipoDe = (nombre) => TIPOS[nombre.split('.').pop().toLowerCase()] || 'application/octet-stream';
 export const claseDe = (tipo) => (tipo.startsWith('video/') ? 'video' : tipo.startsWith('image/') ? 'foto' : 'documento');
 
+// "una foto nueva", "un flyer"... según cómo se cuenta la pieza.
+export const unaPieza = (p, nuevo = false) => (!p.flyer && p.clase === 'foto' ? 'una foto' + (nuevo ? ' nueva' : '') : `un ${p.flyer ? 'flyer' : p.clase}` + (nuevo ? ' nuevo' : ''));
+
 export async function cuerpo(pedido) {
   if (Number(pedido.headers.get('content-length') || 0) > 100000) falla(413, 'Demasiados datos');
   try {

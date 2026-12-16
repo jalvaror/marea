@@ -117,6 +117,20 @@ test('dueño y encargado comparten todo, y siempre se sabe quién hizo qué', as
   for (const q of [nico, compu]) await falla(q.datos('GET', 'cliente/inicio'), 401); await andres.datos('GET', 'cliente/inicio');
   await falla(eq.datos('POST', `equipo/gente/${jr.id}/codigo`, {}), 409); await falla(cAna.datos('POST', `equipo/gente/${jr.id}/acceso`, { activo: true }), 403);
 });
+test('el historial cuenta cada cosa en su mes y solo lo ve el equipo', async () => {
+  const c = await eq.datos('POST', 'equipo/clientes', { nombre: 'H', negocio: 'Historial' }), p = await pieza(c), q = await pieza(c), t = Date.now(), dia = 86400000;
+  await eq.datos('PATCH', `equipo/piezas/${q.id}`, { flyer: true, nota: 'desc' });
+  const v = await eq.datos('POST', `equipo/piezas/${p.id}/version`, {}); await eq.subir(`equipo/piezas/${p.id}/archivo?version=${v.version}&tipo=original`, original, 'b.mp4');
+  await eq.datos('POST', `equipo/piezas/${p.id}/publicar`, { version: v.version, cambio: 'otra música' });
+  const ver = (d, h) => eq.datos('GET', `equipo/clientes/${c.id}/historial?desde=${d}&hasta=${h}`);
+  let h = await ver(t - dia, t + dia);
+  assert.deepEqual(h.piezas.map((x) => x.grupo).sort(), ['flyer', 'video'], 'la versión 2 no se cuenta como contenido nuevo'); assert.equal(h.ajustes.length, 1); assert.equal(h.ajustes[0].nota, 'otra música');
+  h = await ver(t - 20 * dia, t - 10 * dia); assert.equal(h.piezas.length + h.ajustes.length, 0);
+  await eq.datos('POST', `equipo/piezas/${q.id}/papelera`, {}); assert.equal((await ver(t - dia, t + dia)).piezas.length, 1);
+  const x = await pieza(c, { conMuestra: true, monto: 5000 }), y = (await ver(t - dia, t + dia)).piezas.find((z) => z.id === x.id);
+  assert.equal(y.debe, 5000, 'el informe sabe que debe usar la muestra'); assert.equal(y.hay_mini_muestra, 1); assert.deepEqual(await bytes(await eq.pedir('GET', `archivo/${x.id}/mini?muestra`)), jpgMuestra);
+  await falla(ver(0, t), 400); await falla(cAna.datos('GET', `equipo/clientes/${ana.id}/historial?desde=1&hasta=2`), 403);
+});
 test('la invitación del equipo: cada quien elige su clave y se puede quitar', async () => {
   const { token } = await eq.datos('POST', 'equipo/personas', { nombre: 'Z', correo: 'z@marea.test' }), z = persona(base);
   await falla(z.datos('POST', 'invitacion', { token, clave: 'corta' }), 400);

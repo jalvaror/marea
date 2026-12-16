@@ -1,8 +1,8 @@
-import { ahora, avisar, avisarNegocio, azar, cuerpo, falla, json, marcar, pesos, texto } from './util.js';
+import { ahora, avisar, avisarNegocio, azar, cuerpo, falla, json, marcar, pesos, texto, unaPieza } from './util.js';
 import { cambiarFoto, DEUDA, recibir } from './archivos.js';
 
 // En todo este archivo: yo.id es la persona y yo.cliente su negocio. El contenido siempre se busca por negocio.
-const PIEZAS = `SELECT p.id, p.nombre, p.nota, p.clase, p.version, p.estado, a.vista, v.publicada, ${DEUDA} AS debe,
+const PIEZAS = `SELECT p.id, p.nombre, p.nota, p.clase, p.flyer, CASE WHEN p.flyer THEN 'flyer' ELSE p.clase END AS grupo, v.nota AS cambio, p.version, p.estado, a.vista, v.publicada, ${DEUDA} AS debe,
   v.tipo, v.peso, v.muestra IS NOT NULL AS hay_muestra, v.mini IS NOT NULL AS hay_mini, v.mini_muestra IS NOT NULL AS hay_mini_muestra
   FROM piezas p JOIN versiones v ON v.pieza = p.id AND v.version = p.version
   LEFT JOIN actividad a ON a.pieza = p.id AND a.version = p.version AND a.persona = ?
@@ -11,7 +11,7 @@ const PIEZAS = `SELECT p.id, p.nombre, p.nota, p.clase, p.version, p.estado, a.v
 const paraCliente = (p) => {
   const bloqueada = p.debe != null;
   return {
-    id: p.id, nombre: p.nombre, nota: p.nota, clase: p.clase, version: p.version, estado: p.estado, nueva: !p.vista, fecha: p.publicada,
+    id: p.id, nombre: p.nombre, nota: p.nota, cambio: p.cambio, clase: p.clase, grupo: p.grupo, version: p.version, estado: p.estado, nueva: !p.vista, fecha: p.publicada,
     peso: bloqueada ? null : p.peso, bloqueada, debe: p.debe, sePuedeVer: !bloqueada || !!p.hay_muestra, mini: !!(bloqueada ? p.hay_mini_muestra : p.hay_mini),
   };
 };
@@ -61,7 +61,7 @@ export async function aprobar({ env, pedido, yo, partes }) {
   ]);
   const { estado } = r.results[0];
   if (hecho.meta.changes) {
-    const que = p.clase === 'foto' ? 'una foto' : 'un ' + p.clase, falta = !deshacer && estado === 'pendiente';
+    const que = unaPieza(p), falta = !deshacer && estado === 'pendiente';
     const accion = deshacer ? 'retiró su aprobación' : `aprobó ${que}`;
     await env.DB.batch([
       avisar(env, 'equipo', 'aprobo', `${deQuien(yo)} ${accion}`, p.nombre + (falta ? '. Falta la aprobación final' : ''), yo.cliente, p.id),

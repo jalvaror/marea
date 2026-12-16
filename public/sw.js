@@ -1,6 +1,6 @@
 // Guarda solo la app, nunca el contenido de los clientes.
-const CAJA = 'marea-1';
-const BASE = ['/', '/estilo.css', '/app.js', '/base.js', '/cliente.js', '/equipo.js', '/vendor/preact-htm.js', '/fuentes/figtree.woff2', '/fuentes/sora.woff2', '/iconos/logo.svg', '/iconos/192.png'];
+const CAJA = 'marea-2';
+const BASE = ['/', '/estilo.css', '/app.js', '/base.js', '/cliente.js', '/equipo.js', '/historial.js', '/vendor/preact-htm.js', '/fuentes/figtree.woff2', '/fuentes/sora.woff2', '/iconos/logo.svg', '/iconos/192.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CAJA).then((c) => c.addAll(BASE))); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== CAJA) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('fetch', (e) => {

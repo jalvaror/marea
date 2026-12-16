@@ -33,6 +33,7 @@ const RUTAS = [
   ['POST', 'equipo/clientes', 'equipo', eq.crearCliente],
   ['GET', 'equipo/clientes/:', 'equipo', eq.verCliente],
   ['PATCH', 'equipo/clientes/:', 'equipo', eq.editarCliente],
+  ['GET', 'equipo/clientes/:/historial', 'equipo', eq.historial],
   ['PUT', 'equipo/clientes/:/foto', 'equipo', eq.fotoCliente],
   ['POST', 'equipo/clientes/:/gente', 'equipo', eq.crearPersona],
   ['PATCH', 'equipo/gente/:', 'equipo', eq.editarPersona],

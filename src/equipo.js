@@ -1,4 +1,4 @@
-import { ahora, anotar, avisarNegocio, azar, cuerpo, DIA, falla, huella, json, monto, pesos, seisCifras, texto } from './util.js';
+import { ahora, anotar, avisarNegocio, azar, cuerpo, DIA, falla, huella, json, monto, pesos, seisCifras, texto, unaPieza } from './util.js';
 import { cambiarFoto, DEUDA } from './archivos.js';
 import { correoValido } from './sesion.js';
 import { APROBADA } from './cliente.js';
@@ -8,7 +8,7 @@ const cliente = async (env, id) => (await uno(env, 'SELECT *, negocio AS nombre 
 const pieza = async (env, id) => (await uno(env, `SELECT p.*, ${DEUDA} AS debe FROM piezas p WHERE p.id = ?`, String(id || ''))) || falla(404, 'No encontramos ese contenido');
 const soloAdmin = (yo) => yo.rol === 'admin' || falla(403, 'Solo el administrador puede hacer esto');
 
-const PIEZAS = `SELECT p.id, p.cliente, p.carpeta, p.nombre, p.nota, p.clase, p.version, p.estado, p.papelera, p.creado, ${DEUDA} AS debe,
+const PIEZAS = `SELECT p.id, p.cliente, p.carpeta, p.nombre, p.nota, p.clase, p.flyer, CASE WHEN p.flyer THEN 'flyer' ELSE p.clase END AS grupo, p.version, p.estado, p.papelera, p.creado, ${DEUDA} AS debe,
   (SELECT max(vista) FROM actividad WHERE pieza = p.id AND version = p.version) AS vista, (SELECT max(descargada) FROM actividad WHERE pieza = p.id AND version = p.version) AS descargada,
   (SELECT count(*) FROM actividad WHERE pieza = p.id AND version = p.version AND aprobada IS NOT NULL) AS aprobaron,
   v.publicada, v.tipo, v.peso, v.archivo, v.original IS NOT NULL AS hay_original, v.muestra IS NOT NULL AS hay_muestra, v.mini IS NOT NULL AS hay_mini
@@ -174,7 +174,7 @@ export async function crearPieza({ env, pedido }) {
   if (!carpeta) falla(404, 'No encontramos esa carpeta');
   const id = azar(), t = ahora();
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO piezas (id,cliente,carpeta,nombre,nota,clase,creado,actualizado) VALUES (?,?,?,?,?,?,?,?)').bind(id, c.id, carpeta.id, texto(d.nombre, 'el nombre', 120), texto(d.nota, 'la nota', 500, false), clase, t, t),
+    env.DB.prepare('INSERT INTO piezas (id,cliente,carpeta,nombre,nota,clase,flyer,creado,actualizado) VALUES (?,?,?,?,?,?,?,?,?)').bind(id, c.id, carpeta.id, texto(d.nombre, 'el nombre', 120), texto(d.nota, 'la nota', 500, false), clase, d.flyer ? 1 : 0, t, t),
     env.DB.prepare('INSERT INTO versiones (pieza,version) VALUES (?,1)').bind(id),
   ]);
   return json({ id, version: 1 }, 201);
@@ -187,23 +187,22 @@ export async function nuevaVersion({ env, partes }) {
   return json({ id: p.id, version: v.version + 1 }, 201);
 }
 export async function publicar({ env, pedido, yo, partes }) {
-  const p = await pieza(env, partes[3]), { version, monto: cobro } = await cuerpo(pedido);
+  const p = await pieza(env, partes[3]), { version, monto: cobro, cambio } = await cuerpo(pedido);
   const valor = cobro === undefined || p.debe != null ? null : monto(cobro);
   const v = await uno(env, 'SELECT * FROM versiones WHERE pieza = ? AND version = ?', p.id, Number(version));
   if (!v || v.publicada || v.version !== p.version + 1) falla(409, 'Esta versión no se puede enviar');
   if (!v.original) falla(409, 'Falta el archivo original');
   if ((p.debe != null || valor) && !v.muestra) falla(409, 'Este cliente debe. Falta la muestra con marca de agua.');
   const c = await cliente(env, p.cliente), t = ahora();
-  const que = p.clase === 'video' ? 'un video nuevo' : p.clase === 'foto' ? 'una foto nueva' : 'un documento nuevo';
   const orden = [
-    env.DB.prepare('UPDATE versiones SET publicada = ? WHERE pieza = ? AND version = ?').bind(t, p.id, v.version),
+    env.DB.prepare('UPDATE versiones SET publicada = ?, nota = ? WHERE pieza = ? AND version = ?').bind(t, v.version > 1 ? texto(cambio, 'lo que cambió', 500, false) : '', p.id, v.version),
     env.DB.prepare("UPDATE piezas SET version = ?, estado = 'pendiente', actualizado = ? WHERE id = ?").bind(v.version, t, p.id),
   ];
   if (valor) orden.push(
     env.DB.prepare('INSERT INTO deudas (id,cliente,pieza,monto,creado,por) VALUES (?,?,?,?,?,?)').bind(azar(), c.id, p.id, valor, t, yo.id),
     anotar(env, yo.id, 'marcó deuda', `${c.nombre}, ${pesos(valor)}`)
   );
-  orden.push(avisarNegocio(env, c.id, 'nuevo', v.version > 1 ? 'Ya está la nueva versión' : `Tienes ${que}`, p.nombre, p.id, { pref: 'av_nuevo = 1' }));
+  orden.push(avisarNegocio(env, c.id, 'nuevo', v.version > 1 ? 'Ya está la nueva versión' : `Tienes ${unaPieza(p, true)}`, p.nombre, p.id, { pref: 'av_nuevo = 1' }));
   await env.DB.batch(orden);
   return json({ bien: true });
 }
@@ -220,10 +219,30 @@ export async function editarPieza({ env, pedido, partes }) {
   const carpeta = d.carpeta ?? p.carpeta;
   if (!(await uno(env, "SELECT 1 FROM carpetas WHERE id = ? AND cliente = ? AND ifnull(especial,'') != 'recibidos'", String(carpeta), p.cliente))) falla(404, 'No encontramos esa carpeta');
   const nota = texto(d.nota ?? p.nota, 'la nota', 500, false);
-  const orden = [env.DB.prepare('UPDATE piezas SET nombre = ?, nota = ?, carpeta = ? WHERE id = ?').bind(texto(d.nombre ?? p.nombre, 'el nombre', 120), nota, carpeta, p.id)];
+  const orden = [env.DB.prepare('UPDATE piezas SET nombre = ?, nota = ?, carpeta = ?, flyer = ? WHERE id = ?').bind(texto(d.nombre ?? p.nombre, 'el nombre', 120), nota, carpeta, (d.flyer ?? p.flyer) ? 1 : 0, p.id)];
   if (d.nota !== undefined && nota && nota !== p.nota && p.version) orden.push(avisarNegocio(env, p.cliente, 'nota', 'El equipo te dejó una nota', nota.slice(0, 160), p.id));
   await env.DB.batch(orden);
   return json({ bien: true });
+}
+// ---- Historial de un periodo. Lo entregado cuenta en el mes de su primera versión; las siguientes son ajustes.
+export async function historial({ env, url, partes }) {
+  const c = await cliente(env, partes[3]), desde = Number(url.searchParams.get('desde')), hasta = Number(url.searchParams.get('hasta'));
+  if (!Number.isSafeInteger(desde) || !Number.isSafeInteger(hasta) || hasta <= desde || hasta - desde > 40 * DIA) falla(400, 'Elige un mes o una semana');
+  const rango = [c.id, desde, hasta];
+  const [piezas, cambios, notas, aprobaciones, recibidos] = await env.DB.batch([
+    env.DB.prepare(`SELECT p.id, p.nombre, p.nota, p.clase, CASE WHEN p.flyer THEN 'flyer' ELSE p.clase END AS grupo, p.estado, p.version, v1.publicada AS entregada, ${DEUDA} AS debe, v.mini IS NOT NULL AS hay_mini, v.mini_muestra IS NOT NULL AS hay_mini_muestra
+      FROM piezas p JOIN versiones v1 ON v1.pieza = p.id AND v1.version = 1 JOIN versiones v ON v.pieza = p.id AND v.version = p.version
+      WHERE p.cliente = ? AND p.papelera IS NULL AND v1.publicada >= ? AND v1.publicada < ? ORDER BY v1.publicada`).bind(...rango),
+    env.DB.prepare(`SELECT p.id, p.nombre, CASE WHEN p.flyer THEN 'flyer' ELSE p.clase END AS grupo, v.version, v.nota, v.publicada FROM versiones v JOIN piezas p ON p.id = v.pieza
+      WHERE p.cliente = ? AND p.papelera IS NULL AND v.version > 1 AND v.publicada >= ? AND v.publicada < ? ORDER BY v.publicada`).bind(...rango),
+    env.DB.prepare(`SELECT n.pieza, p.nombre, n.version, n.segundo, n.texto, n.creado, q.nombre AS quien FROM notas n JOIN piezas p ON p.id = n.pieza LEFT JOIN personas q ON q.id = n.persona
+      WHERE p.cliente = ?1 AND p.papelera IS NULL AND ((n.creado >= ?2 AND n.creado < ?3) OR EXISTS (SELECT 1 FROM versiones v WHERE v.pieza = n.pieza AND v.version = n.version + 1 AND v.publicada >= ?2 AND v.publicada < ?3))
+      ORDER BY n.creado, n.segundo`).bind(...rango),
+    env.DB.prepare(`SELECT a.pieza, p.nombre, a.version, a.version = p.version AS vigente, a.aprobada, q.nombre AS quien FROM actividad a JOIN piezas p ON p.id = a.pieza JOIN personas q ON q.id = a.persona
+      WHERE p.cliente = ?1 AND p.papelera IS NULL AND a.aprobada IS NOT NULL AND ((a.aprobada >= ?2 AND a.aprobada < ?3) OR a.version = p.version) ORDER BY a.aprobada`).bind(...rango),
+    env.DB.prepare('SELECT r.nombre, r.creado, q.nombre AS quien FROM recibidos r LEFT JOIN personas q ON q.id = r.persona WHERE r.cliente = ? AND r.papelera IS NULL AND r.creado >= ? AND r.creado < ? ORDER BY r.creado').bind(...rango),
+  ]);
+  return json({ cliente: { id: c.id, nombre: c.negocio }, piezas: piezas.results, ajustes: cambios.results, notas: notas.results, aprobaciones: aprobaciones.results, recibidos: recibidos.results });
 }
 export async function papelera({ env, pedido, yo, partes }) {
   const tabla = partes[2] === 'recibidos' ? 'recibidos' : 'piezas', { restaurar } = await cuerpo(pedido);

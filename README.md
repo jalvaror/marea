@@ -39,6 +39,8 @@ Trabajo en marketing con negocios locales. Entregar el material por WhatsApp le 
 - Organiza clientes, versiones, carpetas y papelera.
 - Marca qué falta por pagar. Mientras tanto el cliente solo ve una muestra con marca de agua; al confirmar el pago, el original se libera solo.
 - Recibe cada cambio junto al video y salta al segundo exacto.
+- Ve el historial de cada negocio por mes o semana: cuántos videos, fotos y flyers se entregaron, qué se cambió y quién aprobó.
+- Descarga ese historial como informe en PDF, listo para enviar al cliente.
 
 | Muestra, pago y notas por segundo |
 |---|
@@ -51,6 +53,10 @@ Trabajo en marketing con negocios locales. Entregar el material por WhatsApp le 
 | Panel del equipo |
 |---|
 | ![Panel del equipo con clientes, pagos y personas](docs/capturas/equipo.png) |
+
+| Historial del mes e informe en PDF |
+|---|
+| ![Calendario con lo entregado e informe en PDF](docs/capturas/historial.png) |
 
 > Todos los nombres, negocios y archivos de las capturas son inventados.
 
