@@ -1,0 +1,29 @@
+{
+  "name": "marea",
+  "version": "0.1.0",
+  "description": "PWA para entregar videos, fotos y documentos en calidad original",
+  "scripts": {
+    "test": "node --test pruebas/*.test.mjs",
+    "dev": "node scripts/dev.mjs",
+    "semilla": "node scripts/semilla.mjs",
+    "vaciar": "node scripts/vaciar.mjs"
+  },
+  "author": "Alvaro Fabrega",
+  "license": "UNLICENSED",
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "^1.66.0",
+    "wrangler": "^4.174.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/sora": "^5.3.1",
+    "htm": "^3.1.1",
+    "preact": "^11.3.0"
+  },
+  "private": true,
+  "homepage": "https://github.com/jalvaror/marea",
+  "engines": {
+    "node": ">=22"
+  }
+}

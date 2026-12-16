@@ -1,0 +1,11 @@
+{
+  "name": "marea",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Etapa 1: todo es local. El id real se pone al publicar (etapa 3).
+  "d1_databases": [{ "binding": "DB", "database_name": "marea", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  // Bodega local que hace las veces de Google Drive hasta la etapa 2.
+  "r2_buckets": [{ "binding": "BODEGA", "bucket_name": "marea-local" }],
+  "dev": { "port": 8787, "ip": "127.0.0.1" }
+}

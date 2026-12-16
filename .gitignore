@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+# Privado: llaves, accesos y datos reales
+.dev.vars*
+.env*
+*.pem
+*.key
+privado/
+seed/
+*.sqlite*
+*.log
